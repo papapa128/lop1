@@ -2,7 +2,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { LearningLog, LessonType, StudentProfile, SubjectId } from '../types';
 
 const DEFAULT_SUPABASE_URL = 'https://' + 'declmrzyplwdqchuufcs' + '.supabase.co';
-const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_6J8BfTGPk1tjjHAVzaFJyw_02OYG1Uo';
+const DEFAULT_SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRlY2xtcnp5cGx3ZHFjaHV1ZmNzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg1OTAxNTAsImV4cCI6MjExNDE2NjE1MH0.c8xqjB53jTgWslF_ayyRxweH8IQ2uPtvV6Ii7fFrPT0';
 
 function cleanEnv(value: unknown): string {
   if (typeof value !== 'string') return '';
@@ -12,6 +12,9 @@ function cleanEnv(value: unknown): string {
 const supabaseUrl = cleanEnv(import.meta.env.VITE_SUPABASE_URL) || DEFAULT_SUPABASE_URL;
 const supabaseAnonKey =
   cleanEnv(import.meta.env.VITE_SUPABASE_ANON_KEY) || DEFAULT_SUPABASE_ANON_KEY;
+
+const isPlaceholderUrl = false;
+const isPlaceholderKey = false;
 
 export const supabaseEnvStatus = {
   hasUrl: Boolean(supabaseUrl),
