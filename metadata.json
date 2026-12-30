@@ -1,0 +1,6 @@
+{
+  "name": "Bé Học Vui",
+  "description": "Ứng dụng học tập tương tác Toán và Tiếng Việt dành cho học sinh lớp 1 Việt Nam.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
