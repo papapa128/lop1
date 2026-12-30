@@ -10,7 +10,7 @@ import {
   RefreshCw,
   Trash2,
 } from 'lucide-react';
-import { LESSON_LABELS, type LearningLog, type StudentProfile } from '../types';
+import { SUBJECT_SHORT_LABELS, type LearningLog, type StudentProfile, type SubjectId } from '../types';
 import {
   deleteProfile,
   fetchLearningLogs,
@@ -22,6 +22,7 @@ import {
   updateProfileStars,
 } from '../lib/supabase';
 import { getAvatar } from '../data/stickers';
+import { SUBJECT_LIST } from '../data/subjects';
 
 interface ParentCornerScreenProps {
   profiles: StudentProfile[];
@@ -46,9 +47,11 @@ export function ParentCornerScreen({
   const [selectedProfileId, setSelectedProfileId] = useState<string>(
     initialProfileId || 'all'
   );
-  const [subjectFilter, setSubjectFilter] = useState<'all' | 'toan' | 'tieng_viet'>('all');
+  const [subjectFilter, setSubjectFilter] = useState<'all' | SubjectId>('all');
   const [logs, setLogs] = useState<LearningLog[]>([]);
-  const [source, setSource] = useState<'supabase' | 'local'>(isSupabaseConfigured ? 'supabase' : 'local');
+  const [source, setSource] = useState<'supabase' | 'local'>(
+    isSupabaseConfigured ? 'supabase' : 'local'
+  );
   const [loading, setLoading] = useState(true);
   const [showSql, setShowSql] = useState(!isSupabaseConfigured);
   const [copiedSql, setCopiedSql] = useState(false);
@@ -181,7 +184,7 @@ export function ParentCornerScreen({
           Góc Phụ huynh
         </h1>
         <p className="text-sm sm:text-base text-slate-600 mt-1">
-          Theo dõi ngày giờ học, điểm số và sao tích lũy của bé
+          Theo dõi tiến độ đa môn (Lớp 1 – Lớp 5)
           <span className="mx-2 text-slate-300" aria-hidden="true">·</span>
           <span>
             {source === 'supabase'
@@ -219,34 +222,27 @@ export function ParentCornerScreen({
                 }`}
               >
                 <span>{av.emoji}</span>
-                <span>{p.name}</span>
+                <span>{p.name} (L{p.grade})</span>
               </button>
             );
           })}
         </div>
 
-        <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-200/70 self-start sm:self-auto">
-          {(
-            [
-              { id: 'all', label: 'Tất cả' },
-              { id: 'toan', label: 'Toán' },
-              { id: 'tieng_viet', label: 'Tiếng Việt' },
-            ] as const
-          ).map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setSubjectFilter(tab.id)}
-              className={`min-h-[36px] px-3 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap cursor-pointer transition-colors ${
-                subjectFilter === tab.id
-                  ? 'bg-white text-slate-900 shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+        <label className="self-start sm:self-auto shrink-0">
+          <span className="sr-only">Lọc theo môn học</span>
+          <select
+            value={subjectFilter}
+            onChange={(e) => setSubjectFilter(e.target.value as 'all' | SubjectId)}
+            className="min-h-[40px] px-3.5 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700 cursor-pointer focus:outline-none focus:ring-2 focus:ring-slate-400"
+          >
+            <option value="all">Tất cả môn học</option>
+            {SUBJECT_LIST.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
 
       {/* Summary KPI Row */}
@@ -294,19 +290,18 @@ export function ParentCornerScreen({
           <div className="p-10 text-center">
             <p className="font-semibold text-slate-700">Chưa có bài học nào được ghi nhận</p>
             <p className="text-sm text-slate-500 mt-1">
-              Khi bé hoàn thành 1 bài (5 câu), ngày giờ và điểm số sẽ hiện tại đây.
+              Khi bé hoàn thành 1 bài học, khối lớp, môn học và điểm số sẽ hiện tại đây.
             </p>
           </div>
         ) : (
           <>
-            {/* Desktop Table */}
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-slate-100 text-xs font-semibold text-slate-500 bg-slate-50/70">
                     <th className="py-3 px-5">Ngày giờ</th>
                     <th className="py-3 px-5">Học sinh</th>
-                    <th className="py-3 px-5">Môn · Bài học</th>
+                    <th className="py-3 px-5">Khối · Môn · Chuyên đề</th>
                     <th className="py-3 px-5 text-right">Điểm số</th>
                     <th className="py-3 px-5 text-right">Sao nhận</th>
                   </tr>
@@ -321,11 +316,12 @@ export function ParentCornerScreen({
                         {getProfileName(log.profile_id)}
                       </td>
                       <td className="py-3.5 px-5 text-slate-700">
-                        <span className={log.subject === 'toan' ? 'text-sky-700 font-semibold' : 'text-orange-700 font-semibold'}>
-                          {log.subject === 'toan' ? 'Toán' : 'Tiếng Việt'}
+                        {log.grade ? <span className="font-semibold text-slate-500">Lớp {log.grade} · </span> : null}
+                        <span className="font-semibold text-sky-700">
+                          {SUBJECT_SHORT_LABELS[log.subject] || log.subject}
                         </span>
                         <span className="mx-1.5 text-slate-300" aria-hidden="true">·</span>
-                        <span>{LESSON_LABELS[log.lesson_type] || log.lesson_type}</span>
+                        <span>{log.lesson_type}</span>
                       </td>
                       <td className="py-3.5 px-5 text-right font-bold tabular-nums text-slate-900">
                         {log.score}/{log.total_questions}
@@ -339,19 +335,19 @@ export function ParentCornerScreen({
               </table>
             </div>
 
-            {/* Mobile Card List */}
             <div className="md:hidden divide-y divide-slate-100">
               {filteredLogs.map((log) => (
                 <div key={log.id} className="p-4 flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <p className="font-semibold text-slate-900 text-sm truncate">
-                      {getProfileName(log.profile_id)} ·{' '}
-                      <span className={log.subject === 'toan' ? 'text-sky-700' : 'text-orange-700'}>
-                        {log.subject === 'toan' ? 'Toán' : 'Tiếng Việt'}
+                      {getProfileName(log.profile_id)}
+                      {log.grade ? ` · Lớp ${log.grade}` : ''} ·{' '}
+                      <span className="text-sky-700">
+                        {SUBJECT_SHORT_LABELS[log.subject] || log.subject}
                       </span>
                     </p>
                     <p className="text-xs text-slate-600 mt-0.5 truncate">
-                      {LESSON_LABELS[log.lesson_type] || log.lesson_type}
+                      {log.lesson_type}
                     </p>
                     <p className="text-xs text-slate-400 mt-0.5 tabular-nums">
                       {formatVietnameseDateTime(log.created_at)}
@@ -394,7 +390,9 @@ export function ParentCornerScreen({
                       {av.emoji}
                     </div>
                     <div className="min-w-0">
-                      <p className="font-bold text-slate-900 truncate">{p.name}</p>
+                      <p className="font-bold text-slate-900 truncate">
+                        {p.name} · Lớp {p.grade}
+                      </p>
                       <p className="text-xs text-slate-500 tabular-nums">
                         {p.stars} sao · {p.unlocked_stickers.length} sticker · PIN: {p.pin}
                       </p>
@@ -458,7 +456,7 @@ export function ParentCornerScreen({
             <Database className="w-5 h-5 text-slate-600 shrink-0" aria-hidden="true" />
             <div>
               <h2 className="font-display text-lg font-bold text-slate-900">
-                Kết nối Supabase (profiles & learning_logs)
+                Kết nối Supabase (profiles &amp; learning_logs)
               </h2>
               <p className="text-xs text-slate-500">
                 {isSupabaseConfigured
@@ -501,14 +499,6 @@ export function ParentCornerScreen({
               </button>
             </div>
 
-            <p className="text-sm text-slate-600 leading-relaxed">
-              Chạy đoạn SQL bên dưới trong <strong>Supabase SQL Editor</strong> để tạo hai bảng{' '}
-              <code className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-800 text-xs">profiles</code> và{' '}
-              <code className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-800 text-xs">learning_logs</code>,
-              sau đó thiết lập hai biến môi trường{' '}
-              <code className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-800 text-xs">VITE_SUPABASE_URL</code> và{' '}
-              <code className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-800 text-xs">VITE_SUPABASE_ANON_KEY</code>.
-            </p>
             <div className="relative">
               <pre className="p-4 rounded-2xl bg-slate-900 text-slate-100 text-xs overflow-x-auto leading-relaxed font-mono">
                 {SUPABASE_SETUP_SQL}

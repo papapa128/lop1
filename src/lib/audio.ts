@@ -1,4 +1,4 @@
-// Vietnamese Web Speech API (vi-VN) & gentle Web Audio API sound effects
+// Vietnamese & English Web Speech API + gentle Web Audio API sound effects
 
 let audioCtx: AudioContext | null = null;
 const SOUND_PREF_KEY = 'be_hoc_vui_sound_enabled';
@@ -33,30 +33,36 @@ export function stopSpeech(): void {
   }
 }
 
-function getVietnameseVoice(): SpeechSynthesisVoice | null {
+function getVoiceForLang(targetLang: 'vi-VN' | 'en-US'): SpeechSynthesisVoice | null {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
   const voices = window.speechSynthesis.getVoices();
   if (!voices.length) return null;
 
-  const exactVi = voices.find((v) => v.lang.toLowerCase() === 'vi-vn');
-  if (exactVi) return exactVi;
+  const prefix = targetLang.slice(0, 2).toLowerCase();
+  const exact = voices.find((v) => v.lang.toLowerCase() === targetLang.toLowerCase());
+  if (exact) return exact;
 
-  const anyVi = voices.find((v) => v.lang.toLowerCase().startsWith('vi'));
-  return anyVi ?? null;
+  return voices.find((v) => v.lang.toLowerCase().startsWith(prefix)) ?? null;
 }
 
-export function speakVietnamese(text: string, options?: { rate?: number; pitch?: number; force?: boolean }): void {
+export function speakText(
+  text: string,
+  options?: { lang?: 'vi-VN' | 'en-US'; rate?: number; pitch?: number; force?: boolean }
+): void {
   if (!options?.force && !getSoundEnabled()) return;
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  if (!text.trim()) return;
+
+  const lang = options?.lang ?? 'vi-VN';
 
   try {
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = 'vi-VN';
-    utterance.rate = options?.rate ?? 0.88;
-    utterance.pitch = options?.pitch ?? 1.06;
+    utterance.lang = lang;
+    utterance.rate = options?.rate ?? (lang === 'en-US' ? 0.9 : 0.92);
+    utterance.pitch = options?.pitch ?? 1.04;
 
-    const voice = getVietnameseVoice();
+    const voice = getVoiceForLang(lang);
     if (voice) {
       utterance.voice = voice;
     }
@@ -67,10 +73,19 @@ export function speakVietnamese(text: string, options?: { rate?: number; pitch?:
   }
 }
 
+export function speakVietnamese(
+  text: string,
+  options?: { rate?: number; pitch?: number; force?: boolean }
+): void {
+  speakText(text, { ...options, lang: 'vi-VN' });
+}
+
 function ensureAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
   if (!audioCtx) {
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return null;
     audioCtx = new AudioCtx();
   }

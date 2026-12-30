@@ -1,6 +1,6 @@
 {
   "name": "Bé Học Vui",
-  "description": "Ứng dụng học tập tương tác Toán và Tiếng Việt dành cho học sinh lớp 1 Việt Nam.",
+  "description": "Ứng dụng học tập tương tác đa môn từ Lớp 1 đến Lớp 5 theo chương trình GDPT 2018 (Kết nối tri thức với cuộc sống).",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

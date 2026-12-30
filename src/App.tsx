@@ -1,20 +1,32 @@
-import { useCallback, useEffect, useState } from 'react';
-import type { AppView, LessonType, StickerItem, StudentProfile, SubjectId } from './types';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import type {
+  AppView,
+  CurriculumLesson,
+  GradeLevel,
+  StickerItem,
+  StudentProfile,
+  SubjectId,
+} from './types';
 import {
+  getCompletedLessonIds,
   getSavedActiveProfileId,
   listProfiles,
+  markLessonCompleted,
   saveLearningLog,
   setEquippedSticker,
   setSavedActiveProfileId,
   unlockProfileSticker,
+  updateProfileGrade,
   updateProfileStars,
 } from './lib/supabase';
+import { getSubjectsForGrade } from './data/subjects';
 import { getSoundEnabled, setSoundEnabled, stopSpeech } from './lib/audio';
 import { TopBar } from './components/TopBar';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { ProfileSelectScreen } from './components/ProfileSelectScreen';
 import { HomeScreen } from './components/HomeScreen';
 import { LessonSelectScreen } from './components/LessonSelectScreen';
+import { LessonIntroScreen } from './components/LessonIntroScreen';
 import { QuizScreen } from './components/QuizScreen';
 import { StickerShopScreen } from './components/StickerShopScreen';
 import { ParentGateModal } from './components/ParentGateModal';
@@ -26,13 +38,18 @@ export default function App() {
   const [activeProfileId, setActiveProfileId] = useState<string | null>(() =>
     getSavedActiveProfileId()
   );
+  const [completedList, setCompletedList] = useState<string[]>(() =>
+    getCompletedLessonIds(getSavedActiveProfileId())
+  );
+  const [activeGrade, setActiveGrade] = useState<GradeLevel>(1);
   const [view, setView] = useState<AppView>('profiles');
-  const [activeSubject, setActiveSubject] = useState<SubjectId>('toan');
-  const [activeLessonType, setActiveLessonType] = useState<LessonType>('dem_hinh');
+  const [activeSubject, setActiveSubject] = useState<SubjectId>('tieng_viet');
+  const [activeLesson, setActiveLesson] = useState<CurriculumLesson | null>(null);
   const [parentGateOpen, setParentGateOpen] = useState(false);
   const [soundEnabled, setSoundEnabledState] = useState<boolean>(() => getSoundEnabled());
 
   const activeProfile = profiles.find((p) => p.id === activeProfileId) ?? null;
+  const completedLessonIds = useMemo(() => new Set(completedList), [completedList]);
 
   const refreshProfiles = useCallback(async () => {
     const res = await listProfiles();
@@ -47,8 +64,11 @@ export default function App() {
         const list = await refreshProfiles();
         if (!mounted) return;
         const savedId = getSavedActiveProfileId();
-        if (savedId && list.some((p) => p.id === savedId)) {
-          setActiveProfileId(savedId);
+        const found = savedId ? list.find((p) => p.id === savedId) : undefined;
+        if (found) {
+          setActiveProfileId(found.id);
+          setActiveGrade(found.grade);
+          setCompletedList(getCompletedLessonIds(found.id));
           setView('home');
         } else {
           setView('profiles');
@@ -81,6 +101,8 @@ export default function App() {
   const handleSelectProfile = (profile: StudentProfile) => {
     setActiveProfileId(profile.id);
     setSavedActiveProfileId(profile.id);
+    setActiveGrade(profile.grade);
+    setCompletedList(getCompletedLessonIds(profile.id));
     setProfiles((prev) =>
       prev.some((p) => p.id === profile.id)
         ? prev.map((p) => (p.id === profile.id ? profile : p))
@@ -89,9 +111,40 @@ export default function App() {
     setView('home');
   };
 
-  const handleStartLesson = (subject: SubjectId, lessonType: LessonType) => {
+  const handleChangeGrade = async (nextGrade: GradeLevel) => {
+    stopSpeech();
+    setActiveGrade(nextGrade);
+
+    // If current selected subject isn't taught in the newly chosen grade, return to home
+    const validSubjects = getSubjectsForGrade(nextGrade).map((s) => s.id);
+    if (view === 'lesson_select' && !validSubjects.includes(activeSubject)) {
+      setView('home');
+    } else if (view === 'lesson_intro' || view === 'quiz') {
+      setView('home');
+    }
+
+    if (activeProfile) {
+      setProfiles((prev) =>
+        prev.map((p) => (p.id === activeProfile.id ? { ...p, grade: nextGrade } : p))
+      );
+      await updateProfileGrade(activeProfile.id, nextGrade);
+    }
+  };
+
+  const handleSelectSubject = (subject: SubjectId) => {
     setActiveSubject(subject);
-    setActiveLessonType(lessonType);
+    setView('lesson_select');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleSelectLesson = (lesson: CurriculumLesson) => {
+    setActiveLesson(lesson);
+    setView('lesson_intro');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleStartQuiz = () => {
+    if (!activeLesson) return;
     setView('quiz');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -106,16 +159,26 @@ export default function App() {
   };
 
   const handleLessonComplete = async (result: {
+    lessonId: string;
     subject: SubjectId;
-    lesson_type: LessonType;
+    lesson_type: string;
+    grade: GradeLevel;
     score: number;
     total_questions: number;
     stars_earned: number;
   }) => {
     if (!activeProfile) return;
+    const updatedCompleted = markLessonCompleted(activeProfile.id, result.lessonId);
+    setCompletedList(updatedCompleted);
+
     await saveLearningLog({
       profile_id: activeProfile.id,
-      ...result,
+      subject: result.subject,
+      lesson_type: result.lesson_type,
+      grade: result.grade,
+      score: result.score,
+      total_questions: result.total_questions,
+      stars_earned: result.stars_earned,
     });
   };
 
@@ -159,8 +222,10 @@ export default function App() {
     <div className="min-h-screen flex flex-col bg-[#F7FAFC] text-[#1E293B]">
       <TopBar
         profile={activeProfile}
+        activeGrade={activeGrade}
         view={view}
         soundEnabled={soundEnabled}
+        onChangeGrade={handleChangeGrade}
         onToggleSound={handleToggleSound}
         onNavigate={handleNavigate}
         onOpenParentGate={() => setParentGateOpen(true)}
@@ -180,34 +245,43 @@ export default function App() {
         )}
 
         {view === 'home' && activeProfile && (
-          <HomeScreen profile={activeProfile} onNavigate={handleNavigate} />
-        )}
-
-        {view === 'lesson_select_math' && activeProfile && (
-          <LessonSelectScreen
-            subject="toan"
-            onBack={() => handleNavigate('home')}
-            onStartLesson={(lessonType) => handleStartLesson('toan', lessonType)}
+          <HomeScreen
+            profile={activeProfile}
+            activeGrade={activeGrade}
+            completedLessonIds={completedLessonIds}
+            onChangeGrade={handleChangeGrade}
+            onSelectSubject={handleSelectSubject}
+            onNavigate={handleNavigate}
           />
         )}
 
-        {view === 'lesson_select_vi' && activeProfile && (
+        {view === 'lesson_select' && activeProfile && (
           <LessonSelectScreen
-            subject="tieng_viet"
-            onBack={() => handleNavigate('home')}
-            onStartLesson={(lessonType) => handleStartLesson('tieng_viet', lessonType)}
-          />
-        )}
-
-        {view === 'quiz' && activeProfile && (
-          <QuizScreen
-            key={`${activeSubject}_${activeLessonType}`}
+            grade={activeGrade}
             subject={activeSubject}
-            lessonType={activeLessonType}
+            completedLessonIds={completedLessonIds}
+            onBack={() => handleNavigate('home')}
+            onSelectLesson={handleSelectLesson}
+          />
+        )}
+
+        {view === 'lesson_intro' && activeProfile && activeLesson && (
+          <LessonIntroScreen
+            lesson={activeLesson}
+            isCompleted={completedLessonIds.has(activeLesson.id)}
+            onBack={() => handleNavigate('lesson_select')}
+            onStartQuiz={handleStartQuiz}
+          />
+        )}
+
+        {view === 'quiz' && activeProfile && activeLesson && (
+          <QuizScreen
+            key={activeLesson.id}
+            lesson={activeLesson}
             childName={activeProfile.name}
             onCorrectAnswer={handleCorrectAnswer}
             onLessonComplete={handleLessonComplete}
-            onExit={() => handleNavigate('home')}
+            onExit={() => handleNavigate('lesson_select')}
             onGoShop={() => handleNavigate('shop')}
           />
         )}
@@ -231,6 +305,7 @@ export default function App() {
               if (activeProfileId && !updated.some((p) => p.id === activeProfileId)) {
                 setActiveProfileId(null);
                 setSavedActiveProfileId(null);
+                setCompletedList([]);
               }
             }}
           />

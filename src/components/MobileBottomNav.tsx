@@ -12,8 +12,7 @@ export function MobileBottomNav({
   onNavigate,
   onOpenParentGate,
 }: MobileBottomNavProps) {
-  const isHome =
-    view === 'home' || view === 'lesson_select_math' || view === 'lesson_select_vi';
+  const isHome = view === 'home' || view === 'lesson_select' || view === 'lesson_intro';
 
   return (
     <nav

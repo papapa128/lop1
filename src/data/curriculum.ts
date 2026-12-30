@@ -1,4 +1,13 @@
-import type { LessonType, Question, QuizOption } from '../types';
+import type { Question, QuizOption } from '../types';
+
+export type DynamicLessonKey =
+  | 'dem_hinh'
+  | 'cong_tru'
+  | 'so_sanh'
+  | 'toan_tong_hop'
+  | 'chu_cai'
+  | 'ghep_van'
+  | 'tv_tong_hop';
 
 function shuffle<T>(arr: T[]): T[] {
   const copy = [...arr];
@@ -410,7 +419,7 @@ function createSyllableQuestion(index: number, used: Set<string>): Question {
   };
 }
 
-export function generateLessonQuestions(lessonType: LessonType, count = 5): Question[] {
+export function generateLessonQuestions(lessonType: DynamicLessonKey, count = 5): Question[] {
   const questions: Question[] = [];
   const usedLetters = new Set<string>();
   const usedSyllables = new Set<string>();
