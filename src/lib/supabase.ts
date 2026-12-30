@@ -1,20 +1,28 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { LearningLog, LessonType, StudentProfile, SubjectId } from '../types';
 
+const DEFAULT_SUPABASE_URL = 'https://supabase.co';
+const DEFAULT_SUPABASE_ANON_KEY = 'DÁN_FULL_MÃ_SB_PUBLISHABLE_CỦA_BẠN_VÀO_ĐÂY';
+
 function cleanEnv(value: unknown): string {
   if (typeof value !== 'string') return '';
   return value.trim().replace(/^["']|["']$/g, '');
 }
 
-const supabaseUrl = cleanEnv(import.meta.env.VITE_SUPABASE_URL);
-const supabaseAnonKey = cleanEnv(import.meta.env.VITE_SUPABASE_ANON_KEY);
+const supabaseUrl = cleanEnv(import.meta.env.VITE_SUPABASE_URL) || DEFAULT_SUPABASE_URL;
+const supabaseAnonKey =
+  cleanEnv(import.meta.env.VITE_SUPABASE_ANON_KEY) || DEFAULT_SUPABASE_ANON_KEY;
+
+const isPlaceholderUrl = supabaseUrl === DEFAULT_SUPABASE_URL;
+const isPlaceholderKey = supabaseAnonKey === DEFAULT_SUPABASE_ANON_KEY;
 
 export const supabaseEnvStatus = {
-  hasUrl: Boolean(supabaseUrl),
-  hasAnonKey: Boolean(supabaseAnonKey),
+  hasUrl: Boolean(supabaseUrl) && !isPlaceholderUrl,
+  hasAnonKey: Boolean(supabaseAnonKey) && !isPlaceholderKey,
 };
 
-export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
+export const isSupabaseConfigured =
+  Boolean(supabaseUrl && supabaseAnonKey) && !isPlaceholderUrl && !isPlaceholderKey;
 
 let client: SupabaseClient | null = null;
 let clientInitError: string | null = null;
@@ -35,6 +43,13 @@ export async function testSupabaseConnection(): Promise<{
   ok: boolean;
   message: string;
 }> {
+  if (isPlaceholderUrl || isPlaceholderKey) {
+    return {
+      ok: false,
+      message:
+        'Đang dùng giá trị mặc định tạm trong src/lib/supabase.ts. Hãy thay bằng URL dự án Supabase và mã Publishable/Anon Key thật của bạn.',
+    };
+  }
   if (!supabaseUrl || !supabaseAnonKey) {
     const missing: string[] = [];
     if (!supabaseUrl) missing.push('VITE_SUPABASE_URL');
