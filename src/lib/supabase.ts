@@ -1,14 +1,86 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { LearningLog, LessonType, StudentProfile, SubjectId } from '../types';
 
-const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() || '';
-const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim() || '';
+function cleanEnv(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  return value.trim().replace(/^["']|["']$/g, '');
+}
+
+const supabaseUrl = cleanEnv(import.meta.env.VITE_SUPABASE_URL);
+const supabaseAnonKey = cleanEnv(import.meta.env.VITE_SUPABASE_ANON_KEY);
+
+export const supabaseEnvStatus = {
+  hasUrl: Boolean(supabaseUrl),
+  hasAnonKey: Boolean(supabaseAnonKey),
+};
 
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
 
-export const supabase: SupabaseClient | null = isSupabaseConfigured
-  ? createClient(supabaseUrl, supabaseAnonKey)
-  : null;
+let client: SupabaseClient | null = null;
+let clientInitError: string | null = null;
+
+if (isSupabaseConfigured) {
+  try {
+    client = createClient(supabaseUrl, supabaseAnonKey);
+  } catch (err) {
+    clientInitError =
+      err instanceof Error ? err.message : 'VITE_SUPABASE_URL không hợp lệ.';
+  }
+}
+
+export const supabase: SupabaseClient | null = client;
+export const supabaseInitError: string | null = clientInitError;
+
+export async function testSupabaseConnection(): Promise<{
+  ok: boolean;
+  message: string;
+}> {
+  if (!supabaseUrl || !supabaseAnonKey) {
+    const missing: string[] = [];
+    if (!supabaseUrl) missing.push('VITE_SUPABASE_URL');
+    if (!supabaseAnonKey) missing.push('VITE_SUPABASE_ANON_KEY');
+    return {
+      ok: false,
+      message: `Thiếu biến môi trường trong Vite build/dev: ${missing.join(', ')}.`,
+    };
+  }
+  if (!supabase) {
+    return {
+      ok: false,
+      message: `Không khởi tạo được Supabase client: ${supabaseInitError || 'URL không hợp lệ'}.`,
+    };
+  }
+
+  try {
+    const [profilesRes, logsRes] = await Promise.all([
+      supabase.from('profiles').select('id', { count: 'exact', head: true }),
+      supabase.from('learning_logs').select('id', { count: 'exact', head: true }),
+    ]);
+
+    if (profilesRes.error) {
+      return {
+        ok: false,
+        message: `Đã nhận biến môi trường nhưng lỗi bảng "profiles": ${profilesRes.error.message}`,
+      };
+    }
+    if (logsRes.error) {
+      return {
+        ok: false,
+        message: `Đã nhận biến môi trường nhưng lỗi bảng "learning_logs": ${logsRes.error.message}`,
+      };
+    }
+
+    return {
+      ok: true,
+      message: `Kết nối Supabase thành công (${getSupabaseUrlPreview()}). Bảng profiles & learning_logs sẵn sàng.`,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      message: `Lỗi mạng khi kết nối Supabase: ${err instanceof Error ? err.message : String(err)}`,
+    };
+  }
+}
 
 const LOCAL_PROFILES_KEY = 'be_hoc_vui_profiles_v1';
 const LOCAL_LOGS_KEY = 'be_hoc_vui_logs_v1';

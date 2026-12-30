@@ -2,10 +2,28 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
-import {defineConfig} from 'vite';
+import {defineConfig, loadEnv} from 'vite';
 
-export default defineConfig(() => {
+export default defineConfig(({mode}) => {
+  const fileEnv = loadEnv(mode, process.cwd(), '');
+  const cleanEnvValue = (val?: string) => (val ?? '').trim().replace(/^["']|["']$/g, '');
+  const supabaseUrl = cleanEnvValue(fileEnv.VITE_SUPABASE_URL || process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL);
+  const supabaseAnonKey = cleanEnvValue(
+    fileEnv.VITE_SUPABASE_ANON_KEY ||
+      process.env.VITE_SUPABASE_ANON_KEY ||
+      process.env.SUPABASE_ANON_KEY
+  );
+
+  const envDefines: Record<string, string> = {};
+  if (supabaseUrl) {
+    envDefines['import.meta.env.VITE_SUPABASE_URL'] = JSON.stringify(supabaseUrl);
+  }
+  if (supabaseAnonKey) {
+    envDefines['import.meta.env.VITE_SUPABASE_ANON_KEY'] = JSON.stringify(supabaseAnonKey);
+  }
+
   return {
+    define: envDefines,
     plugins: [
       react(),
       tailwindcss(),

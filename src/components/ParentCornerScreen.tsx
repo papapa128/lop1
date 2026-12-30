@@ -17,6 +17,8 @@ import {
   getSupabaseUrlPreview,
   isSupabaseConfigured,
   SUPABASE_SETUP_SQL,
+  supabaseEnvStatus,
+  testSupabaseConnection,
   updateProfileStars,
 } from '../lib/supabase';
 import { getAvatar } from '../data/stickers';
@@ -52,6 +54,24 @@ export function ParentCornerScreen({
   const [copiedSql, setCopiedSql] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [bonusBusy, setBonusBusy] = useState(false);
+  const [connCheck, setConnCheck] = useState<{
+    checking: boolean;
+    ok: boolean | null;
+    message: string;
+  }>({
+    checking: false,
+    ok: null,
+    message: '',
+  });
+
+  const runConnectionCheck = async () => {
+    setConnCheck({ checking: true, ok: null, message: 'Đang kiểm tra kết nối Supabase...' });
+    const result = await testSupabaseConnection();
+    setConnCheck({ checking: false, ok: result.ok, message: result.message });
+    if (result.ok) {
+      setSource('supabase');
+    }
+  };
 
   const loadLogs = async () => {
     setLoading(true);
@@ -65,6 +85,10 @@ export function ParentCornerScreen({
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    runConnectionCheck();
+  }, []);
 
   useEffect(() => {
     loadLogs();
@@ -438,8 +462,8 @@ export function ParentCornerScreen({
               </h2>
               <p className="text-xs text-slate-500">
                 {isSupabaseConfigured
-                  ? 'Đã nhận diện biến môi trường VITE_SUPABASE_URL & VITE_SUPABASE_ANON_KEY'
-                  : 'Chưa cấu hình VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY — dữ liệu tạm lưu trên trình duyệt'}
+                  ? `Đã nhận biến môi trường · URL: ${supabaseEnvStatus.hasUrl ? 'Có' : 'Thiếu'} · Key: ${supabaseEnvStatus.hasAnonKey ? 'Có' : 'Thiếu'}`
+                  : `Chưa nhận đủ biến môi trường (URL: ${supabaseEnvStatus.hasUrl ? 'Có' : 'Thiếu'} · Key: ${supabaseEnvStatus.hasAnonKey ? 'Có' : 'Thiếu'}) — dữ liệu tạm lưu trên trình duyệt`}
               </p>
             </div>
           </div>
@@ -452,6 +476,31 @@ export function ParentCornerScreen({
 
         {showSql && (
           <div className="px-5 pb-5 border-t border-slate-100 pt-4 space-y-3">
+            <div
+              className={`p-3.5 rounded-2xl border text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                connCheck.ok === true
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                  : connCheck.ok === false
+                  ? 'bg-amber-50 border-amber-200 text-amber-900'
+                  : 'bg-slate-50 border-slate-200 text-slate-700'
+              }`}
+            >
+              <span>
+                {connCheck.message || 'Bấm "Kiểm tra kết nối" để thử đọc bảng Supabase.'}
+              </span>
+              <button
+                type="button"
+                disabled={connCheck.checking}
+                onClick={() => {
+                  runConnectionCheck();
+                  loadLogs();
+                }}
+                className="shrink-0 min-h-[36px] px-3 rounded-xl bg-white border border-slate-300 text-slate-800 text-xs font-bold hover:bg-slate-50 cursor-pointer disabled:opacity-60"
+              >
+                {connCheck.checking ? 'Đang kiểm tra...' : 'Kiểm tra kết nối'}
+              </button>
+            </div>
+
             <p className="text-sm text-slate-600 leading-relaxed">
               Chạy đoạn SQL bên dưới trong <strong>Supabase SQL Editor</strong> để tạo hai bảng{' '}
               <code className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-800 text-xs">profiles</code> và{' '}
