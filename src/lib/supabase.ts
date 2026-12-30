@@ -2,7 +2,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { LearningLog, LessonType, StudentProfile, SubjectId } from '../types';
 
 const DEFAULT_SUPABASE_URL = 'https://supabase.co';
-const DEFAULT_SUPABASE_ANON_KEY = 'DÁN_FULL_MÃ_SB_PUBLISHABLE_CỦA_BẠN_VÀO_ĐÂY';
+const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_6J8BfTGPk1tjjHAVzaFJyw_02OYG1Uo';
 
 function cleanEnv(value: unknown): string {
   if (typeof value !== 'string') return '';
