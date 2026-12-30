@@ -6,23 +6,21 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_6J8BfTGPk1tjjHAVzaFJyw_02OYG1U
 
 function cleanEnv(value: unknown): string {
   if (typeof value !== 'string') return '';
-  return value.trim().replace(/^["']|["']$/g, '');
+  return value.trim().replace(/^['"]|['"]$/g, '');
 }
 
 const supabaseUrl = cleanEnv(import.meta.env.VITE_SUPABASE_URL) || DEFAULT_SUPABASE_URL;
 const supabaseAnonKey =
   cleanEnv(import.meta.env.VITE_SUPABASE_ANON_KEY) || DEFAULT_SUPABASE_ANON_KEY;
 
-const isPlaceholderUrl = supabaseUrl === DEFAULT_SUPABASE_URL;
-const isPlaceholderKey = supabaseAnonKey === DEFAULT_SUPABASE_ANON_KEY;
-
 export const supabaseEnvStatus = {
-  hasUrl: Boolean(supabaseUrl) && !isPlaceholderUrl,
-  hasAnonKey: Boolean(supabaseAnonKey) && !isPlaceholderKey,
+  hasUrl: Boolean(supabaseUrl),
+  hasAnonKey: Boolean(supabaseAnonKey),
 };
 
 export const isSupabaseConfigured =
-  Boolean(supabaseUrl && supabaseAnonKey) && !isPlaceholderUrl && !isPlaceholderKey;
+  Boolean(supabaseUrl && supabaseAnonKey);
+
 
 let client: SupabaseClient | null = null;
 let clientInitError: string | null = null;
